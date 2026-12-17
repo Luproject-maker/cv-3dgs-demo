@@ -236,7 +236,6 @@
     <!-- Section 1: Interactive 3DGS Viewer -->
     <section id="demo">
       <div class="section-title"><span class="tag">LIVE 3D DEMO</span>互動式 3D 物體檢視器</div>
-      <p class="section-sub">完整移植本機檢視器操作面板：支援切換模型、修改名稱、刪除／復原模型、顯示 3D COLMAP 相機軌跡視錐、可調速自動旋轉與完整訓練參數查詢。</p>
 
       <div class="viewer-grid">
         <div class="canvas-card">
@@ -249,7 +248,6 @@
           </div>
           <div class="canvas-footer">
             <span>左鍵拖曳旋轉 · 右鍵平移 · 滾輪縮放</span>
-            <button class="btn-outline" id="btn-bg">背景：淺灰</button>
           </div>
         </div>
 
@@ -285,7 +283,7 @@
             </label>
             <label class="check-row">
               <span>自動旋轉展示</span>
-              <input type="checkbox" id="chk-rotate" checked />
+              <input type="checkbox" id="chk-rotate" />
             </label>
             <div class="slider-row">
               <label for="rng-speed">旋轉速度</label>
@@ -309,35 +307,15 @@
     <!-- Section 2: Side-by-Side Comparison Videos -->
     <section id="videos">
       <div class="section-title"><span class="tag">COMPARISON</span>原始環繞影片 vs 3DGS 完整 360° 重建成果（SH=2）</div>
-      <p class="section-sub">左側為原始環繞輸入影片，右側為 RTX 4060 以 gsplat 完整渲染 2 階球諧反光（SH=2）之 12 秒 360° 環繞成果。</p>
+      <p class="section-sub">左側為原始環繞輸入影片，右側為 RTX 4060 完整渲染 2 階球諧反光（SH=2）之 12 秒 360° 環繞成果。</p>
 
       <div class="video-grid">
-        <div class="video-card">
-          <video controls loop muted playsinline poster="media/hydrant_poster.png" preload="metadata">
-            <source src="media/hydrant_comparison.mp4" type="video/mp4" />
-          </video>
-          <div class="video-info">
-            <h4>1. 消防栓（CO3Dv2 戶外高細節）</h4>
-            <p>定位率 96/96（100%）· 273,886 高斯 · 5,000 步 · 完整保留螺栓、鐵鍊與黑色鑄鐵底座。</p>
-          </div>
-        </div>
-
-        <div class="video-card">
-          <video controls loop muted playsinline poster="media/motorcycle_poster.png" preload="metadata">
-            <source src="media/motorcycle_comparison.mp4" type="video/mp4" />
-          </video>
-          <div class="video-info">
-            <h4>2. 重機（CO3Dv2 複雜機械反光）</h4>
-            <p>定位率 57/96（59.4%）· 322,061 高斯 · 5,000 步 · SH=2 呈現亮黑油箱高光與金色輪框細節。</p>
-          </div>
-        </div>
-
         <div class="video-card">
           <video controls loop muted playsinline poster="media/figurine_poster.png" preload="metadata">
             <source src="media/figurine_comparison.mp4" type="video/mp4" />
           </video>
           <div class="video-info">
-            <h4>3. 動漫公仔（手機自拍 · 10,000 步）</h4>
+            <h4>1. 公仔（手機自拍 · 10,000 步）</h4>
             <p>定位率 160/160（100%）· 188,540 高斯 · 紫色尖刺劍身與底座小黑貓輪廓俐落無浮點。</p>
           </div>
         </div>
@@ -347,8 +325,38 @@
             <source src="media/mic_comparison.mp4" type="video/mp4" />
           </video>
           <div class="video-info">
-            <h4>4. 麥當勞漢堡神偷公仔（手機自拍）</h4>
+            <h4>2. 麥當勞漢堡神偷公仔（手機自拍）</h4>
             <p>定位率 160/160（100%）· 111,351 高斯 · 5,000 步 · 僅 96 秒收斂，方塊邊角與條紋清晰銳利。</p>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/hydrant_poster.png" preload="metadata">
+            <source src="media/hydrant_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>3. 消防栓（CO3Dv2 戶外高細節）</h4>
+            <p>定位率 96/96（100%）· 273,886 高斯 · 5,000 步 · 完整保留螺栓、鐵鍊與黑色鑄鐵底座。</p>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/motorcycle_poster.png" preload="metadata">
+            <source src="media/motorcycle_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>4. 重機（CO3Dv2 複雜機械反光）</h4>
+            <p>定位率 57/96（59.4%）· 322,061 高斯 · 5,000 步 · SH=2 呈現亮黑油箱高光與金色輪框細節。</p>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/toytrain_poster.png" preload="metadata">
+            <source src="media/toytrain_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>5. 玩具火車（CO3Dv2 消融基準最佳版）</h4>
+            <p>定位率 68/68（100%）· 228,834 高斯 · 未見視角 PSNR 21.74 dB · 輪廓 IoU 98.03%，三個輪子完整重建。</p>
           </div>
         </div>
       </div>
@@ -372,7 +380,7 @@
         </div>
         <div class="pipe-card">
           <div class="pipe-step">STAGE 3 · train.py</div>
-          <h4>gsplat 3DGS 訓練</h4>
+          <h4>3DGS 訓練</h4>
           <p>導入隨機背景合成、0.8 L1 + 0.2 D-SSIM、漸進式 SH=2、位置 LR 衰減與 absgrad 剪枝。</p>
         </div>
         <div class="pipe-card">
@@ -540,7 +548,6 @@
     const chkRotate = document.getElementById("chk-rotate");
     const rngSpeed = document.getElementById("rng-speed");
     const valSpeed = document.getElementById("val-speed");
-    const btnBg = document.getElementById("btn-bg");
     const paramTbody = document.getElementById("param-tbody");
 
     let scene = new SPLAT.Scene();
@@ -676,12 +683,6 @@
 
     rngSpeed.addEventListener("input", () => {
       valSpeed.textContent = Number(rngSpeed.value).toFixed(1);
-    });
-
-    btnBg.addEventListener("click", () => {
-      bgIdx = (bgIdx + 1) % BG_MODES.length;
-      wrap.style.background = BG_MODES[bgIdx].css;
-      btnBg.textContent = BG_MODES[bgIdx].label;
     });
 
     // Project 3D world point to 2D canvas coordinates using gsplat.js camera viewProj matrix
