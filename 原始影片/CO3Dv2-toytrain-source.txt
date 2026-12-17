@@ -1,0 +1,11 @@
+CO3Dv2 玩具火車測試影片
+
+來源為 Meta AI 的 Common Objects in 3D v2，由 Jeremy Reizenstein 等人發表。
+物件類別為 toytrain，序列編號為 240_25394_51994。
+從原序列每三張取一張，再用每秒兩張原始影格的時間間距編成 34 秒 MP4。
+
+資料集 https://github.com/facebookresearch/co3d
+原始影格 https://dl.fbaipublicfiles.com/co3dv2_231130/toytrain_001_singlesequence.zip
+論文 https://arxiv.org/abs/2109.00512
+授權為 Creative Commons Attribution–NonCommercial 4.0 International。
+授權條文 https://creativecommons.org/licenses/by-nc/4.0/

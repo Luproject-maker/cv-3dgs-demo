@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>單一物體 3D 重建與互動檢視｜電腦視覺期末專題</title>
+  <style>
+    :root {
+      --navy: #0f172a;
+      --slate: #1e293b;
+      --muted: #64748b;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --teal: #0d9488;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--slate);
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      padding: 2.4rem 1.5rem 2rem;
+      border-bottom: 4px solid var(--teal);
+    }
+    .container { max-width: 1220px; margin: 0 auto; padding: 0 1.25rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.9rem; }
+    .badge {
+      font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em;
+      padding: 0.22rem 0.7rem; border-radius: 999px;
+      background: rgba(255,255,255,0.14); color: #dbeafe; border: 1px solid rgba(255,255,255,0.2);
+    }
+    header h1 { font-size: clamp(1.6rem, 3vw, 2.35rem); font-weight: 800; margin-bottom: 0.45rem; }
+    header p { color: #cbd5e1; max-width: 820px; font-size: 0.98rem; }
+
+    section { padding: 2.2rem 0; }
+    .section-title {
+      font-size: 1.45rem; font-weight: 800; color: var(--navy);
+      margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.6rem;
+    }
+    .section-title span.tag {
+      font-size: 0.75rem; background: var(--blue-soft); color: var(--blue);
+      padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 700;
+    }
+    .section-sub { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.3rem; }
+
+    /* Interactive Viewer Grid */
+    .viewer-grid {
+      display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .viewer-grid { grid-template-columns: 1fr; }
+    }
+    .canvas-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      position: relative;
+    }
+    .canvas-wrap {
+      width: 100%; height: 540px; position: relative; background: #f1f5f9;
+      transition: background 0.25s ease;
+    }
+    @media (max-width: 640px) { .canvas-wrap { height: 380px; } }
+    .canvas-wrap canvas { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
+    .canvas-wrap canvas:active { cursor: grabbing; }
+
+    .loading-overlay {
+      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72);
+      color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0.75rem; z-index: 10; backdrop-filter: blur(4px); transition: opacity 0.25s;
+    }
+    .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+    .progress-track { width: 220px; height: 8px; background: rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: #38bdf8; transition: width 0.12s linear; }
+
+    .viewer-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 0.6rem; padding: 0.75rem 1rem; background: #fff; border-top: 1px solid var(--border);
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .btn {
+      border: 1px solid var(--border); background: #fff; color: var(--slate);
+      padding: 0.42rem 0.85rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s; font-family: inherit;
+    }
+    .btn:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+    .btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .hint-text { font-size: 0.8rem; color: var(--muted); }
+
+    /* Sidebar */
+    .side-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 1.1rem; box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    }
+    .side-card h3 { font-size: 1rem; color: var(--navy); margin-bottom: 0.75rem; }
+    .model-list { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.1rem; }
+    .model-btn {
+      text-align: left; width: 100%; border: 1px solid var(--border); background: #fff;
+      padding: 0.65rem 0.85rem; border-radius: 10px; cursor: pointer; transition: all 0.15s;
+      font-family: inherit;
+    }
+    .model-btn:hover { border-color: var(--blue); background: var(--blue-soft); }
+    .model-btn.active { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 3px 0 0 var(--blue); }
+    .model-btn .m-name { font-weight: 700; font-size: 0.92rem; color: var(--navy); display: block; }
+    .model-btn .m-meta { font-size: 0.78rem; color: var(--muted); }
+
+    .param-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .param-table td { padding: 0.42rem 0.2rem; border-bottom: 1px solid #f1f5f9; }
+    .param-table td:first-child { color: var(--muted); width: 42%; }
+    .param-table td:last-child { font-weight: 700; color: var(--navy); text-align: right; }
+    .model-note {
+      margin-top: 0.8rem; font-size: 0.82rem; color: var(--slate);
+      background: #f8fafc; padding: 0.65rem 0.75rem; border-radius: 8px; border-left: 3px solid var(--teal);
+    }
+
+    /* Video Grid */
+    .video-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    @media (max-width: 820px) { .video-grid { grid-template-columns: 1fr; } }
+    .video-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+    .video-card video { width: 100%; display: block; background: #0f172a; }
+    .video-info { padding: 0.9rem 1.05rem; }
+    .video-info h4 { font-size: 1rem; color: var(--navy); margin-bottom: 0.25rem; }
+    .video-info p { font-size: 0.84rem; color: var(--muted); }
+
+    /* Pipeline & Ablation */
+    .pipe-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    @media (max-width: 900px) { .pipe-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .pipe-grid { grid-template-columns: 1fr; } }
+    .pipe-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 1rem; border-top: 4px solid var(--blue);
+    }
+    .pipe-card:nth-child(2) { border-top-color: var(--teal); }
+    .pipe-card:nth-child(3) { border-top-color: #4f46e5; }
+    .pipe-card:nth-child(4) { border-top-color: #d97706; }
+    .pipe-step { font-size: 0.74rem; font-weight: 800; color: var(--muted); letter-spacing: 0.05em; }
+    .pipe-card h4 { font-size: 0.98rem; color: var(--navy); margin: 0.2rem 0 0.45rem; }
+    .pipe-card p { font-size: 0.83rem; color: var(--muted); }
+
+    .ablation-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 1.25rem; display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.25rem; align-items: center;
+    }
+    @media (max-width: 900px) { .ablation-card { grid-template-columns: 1fr; } }
+    .ablation-card img { width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+    .metric-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 0.75rem; }
+    .metric-table th { background: var(--navy); color: #fff; padding: 0.5rem 0.45rem; font-weight: 700; }
+    .metric-table td { padding: 0.48rem 0.45rem; border-bottom: 1px solid var(--border); text-align: center; }
+    .metric-table tr:last-child td { background: #f0fdfa; font-weight: 700; color: var(--navy); }
+
+    footer {
+      text-align: center; padding: 2rem 1rem; color: var(--muted); font-size: 0.84rem;
+      border-top: 1px solid var(--border); margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="badge-row">
+        <span class="badge">Computer Vision Final Project</span>
+        <span class="badge">COLMAP SfM</span>
+        <span class="badge">BiRefNet-lite (CUDA ONNX)</span>
+        <span class="badge">3D Gaussian Splatting (gsplat)</span>
+        <span class="badge">WebGL Live Demo</span>
+      </div>
+      <h1>手機環繞錄影之單一物體 3D 重建系統</h1>
+      <p>從手機環繞影片出發，透過 COLMAP 相機定位、BiRefNet-lite 本機前景分割與 gsplat 3D Gaussian Splatting 訓練，重建可自由旋轉縮放的單一物體 3D 模型。</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Section 1: Interactive 3DGS Viewer -->
+    <section id="demo">
+      <div class="section-title"><span class="tag">LIVE 3D DEMO</span>互動式 3D 模型檢視器</div>
+      <p class="section-sub">直接在瀏覽器即時渲染 3D Gaussian Splatting 模型（左鍵拖曳旋轉、滾輪縮放、右鍵平移）。切換右側模型可即時載入並查看訓練參數。</p>
+
+      <div class="viewer-grid">
+        <div class="canvas-card">
+          <div class="canvas-wrap" id="canvas-wrap">
+            <div class="loading-overlay" id="loading-overlay">
+              <div id="loading-text">正在載入 3D 模型...</div>
+              <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            </div>
+          </div>
+          <div class="viewer-toolbar">
+            <div class="toolbar-group">
+              <button class="btn" id="btn-reset">回到初始視角</button>
+              <button class="btn active" id="btn-rotate">自動旋轉：開</button>
+              <button class="btn" id="btn-bg">背景：淺灰</button>
+            </div>
+            <span class="hint-text">左鍵旋轉 · 滾輪縮放 · 右鍵平移</span>
+          </div>
+        </div>
+
+        <aside class="side-card">
+          <h3>選擇展示模型</h3>
+          <div class="model-list" id="model-list"></div>
+          <h3>訓練參數與統計</h3>
+          <table class="param-table" id="param-table"></table>
+          <div class="model-note" id="model-note"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Section 2: Side-by-Side Comparison Videos -->
+    <section id="videos">
+      <div class="section-title"><span class="tag">COMPARISON</span>原始環繞影片 vs 3DGS 重建成果（SH=2）</div>
+      <p class="section-sub">左側為原始環繞輸入影片，右側為 RTX 4060 以 gsplat 完整渲染 2 階球諧反光（SH=2）之 3D 重建成果。</p>
+
+      <div class="video-grid">
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/hydrant_poster.png" preload="metadata">
+            <source src="media/hydrant_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>1. 消防栓（CO3Dv2 戶外高細節）</h4>
+            <p>定位率 96/96（100%）· 273,886 高斯 · 5,000 步 · 完整保留螺栓、鐵鍊與黑色鑄鐵底座。</p>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/motorcycle_poster.png" preload="metadata">
+            <source src="media/motorcycle_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>2. 重機（CO3Dv2 複雜機械與反光）</h4>
+            <p>定位率 57/96（59.4%）· 322,061 高斯 · 5,000 步 · SH=2 呈現亮黑油箱高光與金色輪框細節。</p>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/figurine_poster.png" preload="metadata">
+            <source src="media/figurine_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>3. 動漫公仔（手機自拍 · 10,000 步）</h4>
+            <p>定位率 160/160（100%）· 188,540 高斯 · 紫色尖刺劍身與底座小黑貓輪廓俐落無浮點。</p>
+          </div>
+        </div>
+
+        <div class="video-card">
+          <video controls loop muted playsinline poster="media/mic_poster.png" preload="metadata">
+            <source src="media/mic_comparison.mp4" type="video/mp4" />
+          </video>
+          <div class="video-info">
+            <h4>4. 麥當勞漢堡神偷公仔（手機自拍）</h4>
+            <p>定位率 160/160（100%）· 111,351 高斯 · 5,000 步 · 僅 96 秒收斂，方塊邊角與條紋清晰銳利。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Pipeline & Ablation -->
+    <section id="method">
+      <div class="section-title"><span class="tag">METHODOLOGY</span>系統作法流程與關鍵演算法驗證</div>
+      <p class="section-sub">先以完整背景影格定位相機，再透過高精度前景去背與改進版 3DGS 損失函數重建純淨單一物體。</p>
+
+      <div class="pipe-grid">
+        <div class="pipe-card">
+          <div class="pipe-step">STAGE 1 · prepare.py</div>
+          <h4>抽幀與 COLMAP 定位</h4>
+          <p>FFmpeg 擷取影格並上限精簡至 160 張；超過 80 張自動改用序列配對（overlap=20 + 二次重疊閉環）大幅加速。</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-step">STAGE 2 · auto_masks.py</div>
+          <h4>BiRefNet-lite 前景分割</h4>
+          <p>1024×1024 高解析 ONNX 搭配 GPU 推論，結合 3D 稀疏點反投影濾除異常背景區塊。</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-step">STAGE 3 · train.py</div>
+          <h4>gsplat 3DGS 訓練</h4>
+          <p>導入隨機背景合成、0.8 L1 + 0.2 D-SSIM、漸進式 SH=2、位置 LR 衰減與 absgrad 剪枝。</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-step">STAGE 4 · viewer.py</div>
+          <h4>本機互動與網頁展示</h4>
+          <p>本機 Viser 支援上傳重建、即時進度條、相機軌跡視錐與改名；靜態版以 WebGL 直接分享展示。</p>
+        </div>
+      </div>
+
+      <div class="ablation-card">
+        <img src="media/toytrain-improvements-comparison.jpg" alt="玩具火車改善前後對照圖" />
+        <div>
+          <h3 style="color:var(--navy);margin-bottom:0.4rem;">演算法改善前後定量對照（CO3Dv2 玩具火車）</h3>
+          <p style="font-size:0.86rem;color:var(--muted);">
+            針對 9 張未見測試視角（Hold-out）與官方真值遮罩評估：升級 BiRefNet-lite 後輪子區漏切率由 <strong>25.28% 降至 7.00%</strong>，搭配隨機背景與 D-SSIM / SH=2 後徹底消除車底黑色拖尾。
+          </p>
+          <table class="metric-table">
+            <thead>
+              <tr><th>版本</th><th>PSNR</th><th>SSIM</th><th>RGB MAE</th><th>輪廓 IoU</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>舊訓練 + U²-Net</td><td>14.19 dB</td><td>0.9341</td><td>0.08159</td><td>93.21%</td></tr>
+              <tr><td>新訓練 + U²-Net</td><td>13.62 dB</td><td>0.9462</td><td>0.08012</td><td>93.06%</td></tr>
+              <tr><td>新訓練 + BiRefNet</td><td>18.25 dB</td><td>0.9586</td><td>0.04053</td><td>97.03%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    電腦視覺期末專題｜單一物體 3D 重建與互動檢視系統 · GitHub Pages 線上展示版（完整影片上傳與 CUDA 訓練可於本機透過 <code>開啟3D檢視器.cmd</code> 執行）
+  </footer>
+
+  <script type="module">
+    import * as SPLAT from "https://cdn.jsdelivr.net/npm/gsplat@latest/+esm";
+
+    const MODELS = [
+      {
+        id: "figurine",
+        name: "動漫公仔（手機自拍 · 10,000 步）",
+        short: "160/160 定位 · 188,540 高斯 · SH=2",
+        url: "models/figurine.splat",
+        camPos: [0, -0.35, -2.5],
+        params: [
+          ["資料來源", "手機環繞自拍"],
+          ["COLMAP 定位", "160 / 160 張 (100%)"],
+          ["去背模型", "BiRefNet-lite (GPU)"],
+          ["訓練步數 / SH", "10,000 步 / SH=2"],
+          ["原始高斯點數", "188,540 點 (網頁精簡 160K)"],
+          ["訓練耗時", "3 分 35 秒"],
+        ],
+        note: "紫色劍刃尖刺、金髮層次與底座小黑貓細節完整，相比舊版 U²-Net 徹底消除黑色雜點。",
+      },
+      {
+        id: "mic",
+        name: "麥當勞漢堡神偷公仔（手機自拍）",
+        short: "160/160 定位 · 111,351 高斯 · SH=2",
+        url: "models/mic.splat",
+        camPos: [0, -0.3, -2.5],
+        params: [
+          ["資料來源", "手機環繞自拍"],
+          ["COLMAP 定位", "160 / 160 張 (100%)"],
+          ["去背模型", "BiRefNet-lite (GPU)"],
+          ["訓練步數 / SH", "5,000 步 / SH=2"],
+          ["原始高斯點數", "111,351 點 (網頁 101K)"],
+          ["訓練耗時", "1 分 36 秒"],
+        ],
+        note: "幾何結構規則且霧面無強反光，僅 96 秒即收斂，黑白條紋與胸前 M 字領帶銳利清晰。",
+      },
+      {
+        id: "hydrant",
+        name: "消防栓（CO3Dv2 戶外高細節）",
+        short: "96/96 定位 · 273,886 高斯 · SH=2",
+        url: "models/hydrant.splat",
+        camPos: [0, -0.45, -2.6],
+        params: [
+          ["資料來源", "CO3Dv2 (hydrant)"],
+          ["COLMAP 定位", "96 / 96 張 (100%)"],
+          ["去背模型", "BiRefNet-lite (GPU)"],
+          ["訓練步數 / SH", "5,000 步 / SH=2"],
+          ["原始高斯點數", "273,886 點 (網頁精簡 160K)"],
+          ["訓練耗時", "1 分 53 秒"],
+        ],
+        note: "完整去除戶外草皮與水泥背景，精細保留多向出水口蓋、底座環狀螺栓與金屬鐵鍊。",
+      },
+      {
+        id: "motorcycle",
+        name: "重機（CO3Dv2 複雜機械反光）",
+        short: "57/96 定位 · 322,061 高斯 · SH=2",
+        url: "models/motorcycle.splat",
+        camPos: [0, -0.35, -2.7],
+        params: [
+          ["資料來源", "CO3Dv2 (motorcycle)"],
+          ["COLMAP 定位", "57 / 96 張 (59.4%)"],
+          ["去背模型", "BiRefNet-lite (GPU)"],
+          ["訓練步數 / SH", "5,000 步 / SH=2"],
+          ["原始高斯點數", "322,061 點 (網頁精簡 160K)"],
+          ["訓練耗時", "2 分 07 秒"],
+        ],
+        note: "具備後照鏡、細長側柱、金色輪框與碟煞細節（註：網頁 .splat 顯示 SH=0 基礎色，完整 SH=2 高光可見下方對比影片）。",
+      },
+      {
+        id: "toytrain",
+        name: "玩具火車（CO3Dv2 消融基準最佳版）",
+        short: "IoU 98.0% · PSNR 21.74 dB · SH=2",
+        url: "models/toytrain.splat",
+        camPos: [0, -0.45, -2.5],
+        params: [
+          ["資料來源", "CO3Dv2 (toytrain)"],
+          ["驗證切分", "59 訓練 / 9 未見驗證"],
+          ["去背模型", "BiRefNet-lite (GPU)"],
+          ["訓練步數 / SH", "5,000 步 / SH=2"],
+          ["未見視角 PSNR", "21.74 dB (vs GT: 18.25 dB)"],
+          ["輪廓 IoU", "98.03% (vs GT: 97.03%)"],
+        ],
+        note: "消融實驗最佳成果：車底三個黑色輪子完整重建，徹底解決舊版 U²-Net 漏切與黑拖尾問題。",
+      },
+    ];
+
+    const wrap = document.getElementById("canvas-wrap");
+    const overlay = document.getElementById("loading-overlay");
+    const loadingText = document.getElementById("loading-text");
+    const progressFill = document.getElementById("progress-fill");
+    const modelList = document.getElementById("model-list");
+    const paramTable = document.getElementById("param-table");
+    const modelNote = document.getElementById("model-note");
+    const btnReset = document.getElementById("btn-reset");
+    const btnRotate = document.getElementById("btn-rotate");
+    const btnBg = document.getElementById("btn-bg");
+
+    let scene = new SPLAT.Scene();
+    const camera = new SPLAT.Camera();
+    const renderer = new SPLAT.WebGLRenderer();
+    wrap.appendChild(renderer.canvas);
+
+    function resize() {
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const controls = new SPLAT.OrbitControls(camera, renderer.canvas);
+    let currentModel = MODELS[0];
+    let autoRotate = true;
+    let loadSeq = 0;
+
+    const BG_MODES = [
+      { label: "背景：淺灰", css: "#f1f5f9" },
+      { label: "背景：純白", css: "#ffffff" },
+      { label: "背景：深黑", css: "#0f172a" },
+    ];
+    let bgIdx = 0;
+
+    function resetCamera(model) {
+      const [x, y, z] = model.camPos;
+      camera.position = new SPLAT.Vector3(x, y, z);
+      controls.setCameraTarget(new SPLAT.Vector3(0, 0, 0));
+    }
+
+    function renderSidebar(activeId) {
+      modelList.innerHTML = "";
+      for (const m of MODELS) {
+        const btn = document.createElement("button");
+        btn.className = "model-btn" + (m.id === activeId ? " active" : "");
+        btn.innerHTML = `<span class="m-name">${m.name}</span><span class="m-meta">${m.short}</span>`;
+        btn.addEventListener("click", () => loadModel(m));
+        modelList.appendChild(btn);
+      }
+      const m = MODELS.find((x) => x.id === activeId);
+      paramTable.innerHTML = m.params.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+      modelNote.textContent = m.note;
+    }
+
+    async function loadModel(model) {
+      const seq = ++loadSeq;
+      currentModel = model;
+      renderSidebar(model.id);
+      overlay.classList.remove("hidden");
+      loadingText.textContent = `正在載入「${model.name.split("（")[0]}」...`;
+      progressFill.style.width = "5%";
+
+      const nextScene = new SPLAT.Scene();
+      try {
+        await SPLAT.Loader.LoadAsync(model.url, nextScene, (p) => {
+          if (seq !== loadSeq) return;
+          const pct = Math.min(100, Math.round(p * 100));
+          progressFill.style.width = `${pct}%`;
+          loadingText.textContent = `正在載入「${model.name.split("（")[0]}」 (${pct}%)`;
+        });
+        if (seq !== loadSeq) return;
+        scene = nextScene;
+        resetCamera(model);
+        overlay.classList.add("hidden");
+      } catch (err) {
+        if (seq !== loadSeq) return;
+        loadingText.textContent = `載入失敗：${err.message || err}`;
+      }
+    }
+
+    btnReset.addEventListener("click", () => resetCamera(currentModel));
+    btnRotate.addEventListener("click", () => {
+      autoRotate = !autoRotate;
+      btnRotate.textContent = autoRotate ? "自動旋轉：開" : "自動旋轉：關";
+      btnRotate.classList.toggle("active", autoRotate);
+    });
+    btnBg.addEventListener("click", () => {
+      bgIdx = (bgIdx + 1) % BG_MODES.length;
+      wrap.style.background = BG_MODES[bgIdx].css;
+      btnBg.textContent = BG_MODES[bgIdx].label;
+    });
+
+    // Pause auto-rotate briefly while user drags
+    let dragging = false;
+    renderer.canvas.addEventListener("pointerdown", () => { dragging = true; });
+    window.addEventListener("pointerup", () => { dragging = false; });
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (autoRotate && !dragging) {
+        const p = camera.position;
+        const speed = 0.45 * dt;
+        const cos = Math.cos(speed), sin = Math.sin(speed);
+        camera.position = new SPLAT.Vector3(p.x * cos - p.z * sin, p.y, p.x * sin + p.z * cos);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+    loadModel(MODELS[0]);
+  </script>
+</body>
+</html>

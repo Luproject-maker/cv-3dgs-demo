@@ -1,0 +1,12 @@
+CO3Dv2 消防栓與重機測試影片
+
+來源為 Meta AI 的 Common Objects in 3D v2，由 Jeremy Reizenstein 等人發表。
+1. 消防栓（hydrant）：序列編號 167_18184_34441，取 96 張清晰環繞影格編成 48 秒 MP4（每秒 2 張原始視角）。
+   原始影格 https://dl.fbaipublicfiles.com/co3dv2_231130/hydrant_001_singlesequence.zip
+2. 重機（motorcycle）：序列編號 613_98146_195503，過濾原序列間隔黑幀後取 96 張連續環繞影格編成 48 秒 MP4（每秒 2 張原始視角）。
+   原始影格 https://dl.fbaipublicfiles.com/co3dv2_231130/motorcycle_001_singlesequence.zip
+
+資料集 https://github.com/facebookresearch/co3d
+論文 https://arxiv.org/abs/2109.00512
+授權為 Creative Commons Attribution–NonCommercial 4.0 International。
+授權條文 https://creativecommons.org/licenses/by-nc/4.0/

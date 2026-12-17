@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+/capture/
+/results/
+/models/
+*.mp4
+*.mov
+~$*
+!docs/media/*.mp4
+!docs/models/*.splat
